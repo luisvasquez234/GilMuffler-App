@@ -138,6 +138,21 @@
   // si de verdad se puede llegar a Supabase.
   let conexionReal = true;
 
+  // Repite una consulta sin apilarla: si la anterior sigue en curso, o la pestaña
+  // está oculta, se salta ese turno. Así una base lenta no se satura más.
+  function repetirSinApilar(fn, ms) {
+    let corriendo = false;
+    setInterval(async () => {
+      if (corriendo || document.hidden) return;
+      corriendo = true;
+      try {
+        await fn();
+      } finally {
+        corriendo = false;
+      }
+    }, ms);
+  }
+
   async function verificarConexionReal() {
     if (!CONFIG.SUPABASE_URL || !CONFIG.SUPABASE_ANON_KEY) return conexionReal;
     try {
@@ -748,7 +763,7 @@
     wrapOfflineGuard(sb);
 
     verificarConexionReal();
-    setInterval(verificarConexionReal, 30000);
+    repetirSinApilar(verificarConexionReal, 60000);
     window.addEventListener("online", verificarConexionReal);
     window.addEventListener("offline", verificarConexionReal);
 
@@ -3367,8 +3382,8 @@
     const items = await fetchFacturaItems(id);
     const cliente = factura.clientes || {};
     const clienteNombre = [cliente.nombre, cliente.apellido].filter(Boolean).join(" ") || "—";
-    let vehiculo = null;
-    if (factura.orden_id) {
+    let vehiculo = factura.vehiculo_id ? state.vehiculos.find((v) => v.id === factura.vehiculo_id) || null : null;
+    if (!vehiculo && factura.orden_id) {
       const ordenDeFactura = state.ordenes.find((o) => o.id === factura.orden_id);
       if (ordenDeFactura && ordenDeFactura.vehiculo_id) {
         vehiculo = state.vehiculos.find((v) => v.id === ordenDeFactura.vehiculo_id) || null;
@@ -4422,6 +4437,7 @@
 
     populateClientesDatalist();
     ponerClienteEnCampo("factura-cliente", factura ? factura.cliente_id : null, factura && factura.clientes ? nombreCompletoCliente(factura.clientes) : "");
+    llenarFacturaVehiculoSelect(factura ? factura.vehiculo_id : null);
     document.getElementById("factura-fecha").value = factura ? factura.fecha : todayISO();
     document.getElementById("factura-estado").value = factura ? factura.estado : "pendiente";
     document.getElementById("factura-metodo-pago").value = factura ? factura.metodo_pago || "" : "";
@@ -4661,6 +4677,33 @@
 
     const ordenId = document.getElementById("factura-orden-id").value || null;
 
+    let vehiculoFacturaId = document.getElementById("factura-vehiculo").value || null;
+    if (vehiculoFacturaId === "__nuevo__") {
+      const marcaNueva = document.getElementById("factura-nuevo-vehiculo-marca").value.trim();
+      if (!marcaNueva) {
+        showToast(t("campo_marca") + " *", true);
+        return;
+      }
+      const { data: carroNuevo, error: errorCarro } = await sb
+        .from("vehiculos")
+        .insert({
+          cliente_id: clienteId,
+          marca: marcaNueva,
+          modelo: document.getElementById("factura-nuevo-vehiculo-modelo").value.trim(),
+          anio: document.getElementById("factura-nuevo-vehiculo-anio").value.trim(),
+          placa: document.getElementById("factura-nuevo-vehiculo-placa").value.trim(),
+        })
+        .select()
+        .single();
+      if (errorCarro) {
+        console.error(errorCarro);
+        showToast(t("error_guardar_vehiculo"), true);
+        return;
+      }
+      state.vehiculos.push(carroNuevo);
+      vehiculoFacturaId = carroNuevo.id;
+    }
+
     const payload = {
       cliente_id: clienteId,
       fecha: document.getElementById("factura-fecha").value,
@@ -4672,6 +4715,7 @@
       notas: document.getElementById("factura-notas").value.trim(),
       etiquetas: document.getElementById("factura-etiquetas").value.trim(),
       orden_id: ordenId,
+      vehiculo_id: vehiculoFacturaId,
       mecanico_id: document.getElementById("factura-mecanico").value || null,
       metodo_pago: document.getElementById("factura-metodo-pago").value || null,
       garantia: document.getElementById("factura-tiene-garantia").checked,
@@ -5261,6 +5305,42 @@
 
     empty.hidden = true;
     openModal("modal-no-shows");
+  }
+
+  // Vacío = automático (el carro de la orden, o el primero del cliente).
+  function llenarFacturaVehiculoSelect(selectedVehiculoId) {
+    const select = document.getElementById("factura-vehiculo");
+    const clienteId = buscarClienteDelCampo("factura-cliente").id || null;
+    select.innerHTML = "";
+    const auto = document.createElement("option");
+    auto.value = "";
+    auto.textContent = t("factura_vehiculo_auto");
+    select.appendChild(auto);
+    state.vehiculos
+      .filter((v) => v.cliente_id === clienteId)
+      .forEach((v) => {
+        const opt = document.createElement("option");
+        opt.value = v.id;
+        opt.textContent = vehiculoLabel(v) + (v.placa ? " — " + v.placa : "");
+        select.appendChild(opt);
+      });
+    const optNuevo = document.createElement("option");
+    optNuevo.value = "__nuevo__";
+    optNuevo.textContent = t("btn_nuevo_vehiculo");
+    select.appendChild(optNuevo);
+    if (selectedVehiculoId && select.querySelector('option[value="' + selectedVehiculoId + '"]')) {
+      select.value = selectedVehiculoId;
+    }
+    toggleFacturaVehiculoNuevo(false);
+  }
+
+  function toggleFacturaVehiculoNuevo(mostrar) {
+    document.getElementById("factura-vehiculo-nuevo").hidden = !mostrar;
+    if (!mostrar) {
+      ["marca", "modelo", "anio", "placa"].forEach((c) => {
+        document.getElementById("factura-nuevo-vehiculo-" + c).value = "";
+      });
+    }
   }
 
   function populateReservaVehiculoSelect(clienteId, selectedVehiculoId) {
@@ -6631,6 +6711,7 @@
     document.getElementById("factura-orden-id").value = orden.id;
     populateClientesDatalist();
     ponerClienteEnCampo("factura-cliente", orden.cliente_id, orden.clientes ? nombreCompletoCliente(orden.clientes) : "");
+    llenarFacturaVehiculoSelect(orden.vehiculo_id);
     document.getElementById("factura-fecha").value = todayISO();
     document.getElementById("factura-estado").value = "pendiente";
     document.getElementById("factura-metodo-pago").value = "";
@@ -9403,6 +9484,8 @@
     document.getElementById("btn-nueva-reserva").addEventListener("click", () => openReservaModal(null));
     document.getElementById("form-reserva").addEventListener("submit", conSpinnerAlGuardar(saveReserva));
     document.getElementById("btn-eliminar-reserva").addEventListener("click", deleteReserva);
+    document.getElementById("factura-cliente").addEventListener("change", () => llenarFacturaVehiculoSelect(null));
+    document.getElementById("factura-vehiculo").addEventListener("change", (e) => toggleFacturaVehiculoNuevo(e.target.value === "__nuevo__"));
     document.getElementById("reserva-cliente").addEventListener("change", (e) => {
       populateReservaVehiculoSelect(buscarClienteDelCampo("reserva-cliente").id || null, null);
     });
@@ -9781,12 +9864,12 @@
     state.registroDiarioFechaActual = todayISO();
     await cargarRegistroDiario(todayISO());
     await cargarReportesTrabajoPendientes(true);
-    setInterval(() => cargarReportesTrabajoPendientes(true), 25000);
+    repetirSinApilar(() => cargarReportesTrabajoPendientes(true), 60000);
     await checkRegistroDiarioSinGuardar();
     await refreshLlamadas();
-    setInterval(pollLlamadasSilencioso, 15000);
+    repetirSinApilar(pollLlamadasSilencioso, 45000);
     await refreshTurnos();
-    setInterval(refreshTurnos, 15000);
+    repetirSinApilar(refreshTurnos, 30000);
     await cargarRegistrosSinCerrar();
     renderDashboard();
     verificarConexionReal();

@@ -59,7 +59,7 @@
     }
 
     async function actualizarTurnos() {
-      const { data, error } = await sb.from("turnos").select("*").eq("estado", "esperando").order("numero", { ascending: true });
+      const { data, error } = await sb.from("turnos").select("numero, nombre").eq("estado", "esperando").order("numero", { ascending: true });
       if (error || !data || !data.length) {
         document.getElementById("atendiendo-numero").textContent = "—";
         document.getElementById("atendiendo-nombre").textContent = "";
@@ -83,7 +83,17 @@
     aplicarIdioma();
     cargarConfigNegocio();
     actualizarTurnos();
-    setInterval(actualizarTurnos, 5000);
+    // No lanza otra consulta si la anterior sigue en curso (base lenta).
+    let consultando = false;
+    setInterval(async () => {
+      if (consultando) return;
+      consultando = true;
+      try {
+        await actualizarTurnos();
+      } finally {
+        consultando = false;
+      }
+    }, 10000);
   </script>
 </body>
 </html>

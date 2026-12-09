@@ -519,6 +519,10 @@
             <input type="text" id="factura-cliente" list="clientes-datalist" placeholder="Escribe el nombre del cliente..." required autocomplete="off" data-i18n-placeholder="escribe_nombre_cliente" />
             <datalist id="clientes-datalist"></datalist>
           </div>
+          <div class="field">
+            <label for="factura-vehiculo" data-i18n="factura_vehiculo_label">Carro que sale en la factura</label>
+            <select id="factura-vehiculo"></select>
+          </div>
           <div class="field"><label for="factura-fecha" data-i18n="col_fecha">Fecha</label><input type="date" id="factura-fecha" required /></div>
           <div class="field">
             <label for="factura-estado" data-i18n="col_estado">Estado</label>
@@ -529,6 +533,13 @@
               <option value="cancelada" data-i18n="estado_cancelada">Cancelada</option>
             </select>
           </div>
+        </div>
+
+        <div id="factura-vehiculo-nuevo" class="field-row" hidden>
+          <div class="field"><label for="factura-nuevo-vehiculo-marca" data-i18n="campo_marca">Marca</label><input type="text" id="factura-nuevo-vehiculo-marca" list="marcas-vehiculo-datalist" /></div>
+          <div class="field"><label for="factura-nuevo-vehiculo-modelo" data-i18n="campo_modelo">Modelo</label><input type="text" id="factura-nuevo-vehiculo-modelo" /></div>
+          <div class="field"><label for="factura-nuevo-vehiculo-anio" data-i18n="campo_anio">Año</label><input type="text" id="factura-nuevo-vehiculo-anio" /></div>
+          <div class="field"><label for="factura-nuevo-vehiculo-placa" data-i18n="col_placa">Placa</label><input type="text" id="factura-nuevo-vehiculo-placa" /></div>
         </div>
 
         <div class="field-row">
