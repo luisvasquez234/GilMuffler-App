@@ -1259,7 +1259,8 @@
       document.getElementById("mapa-embed").src = "https://www.google.com/maps?q=" + direccionCodificada + "&output=embed";
       document.getElementById("link-como-llegar").href = "https://www.google.com/maps/dir/?api=1&destination=" + direccionCodificada;
 
-      mostrarFotoWeb("hero-foto-contenedor", cfg && cfg.web_foto_hero_url);
+      // Foto de relleno (banco gratuito, Unsplash) hasta que Luis suba la real en Configuración > Página web.
+      mostrarFotoWeb("hero-foto-contenedor", (cfg && cfg.web_foto_hero_url) || "fotos-bienvenida/galeria-1.jpg");
       mostrarFotoWeb("foto-equipo-contenedor", cfg && cfg.web_foto_equipo_url);
       mostrarFotoWeb("foto-chasis-contenedor", cfg && cfg.web_foto_chasis_url);
       mostrarFotoWeb("foto-frenos-contenedor", cfg && cfg.web_foto_frenos_url);
