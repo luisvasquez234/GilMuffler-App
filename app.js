@@ -904,7 +904,7 @@
     return true;
   }
 
-  const VIEW_SEARCH_INPUT = { clientes: "clientes-search", facturas: "facturas-search", estimados: "estimados-search", inventario: "piezas-search", ordenes: "ordenes-search" };
+  const VIEW_SEARCH_INPUT = { dashboard: "inicio-buscar-cliente", clientes: "clientes-search", facturas: "facturas-search", estimados: "estimados-search", inventario: "piezas-search", ordenes: "ordenes-search" };
   const VIEW_NEW_BUTTON = {
     clientes: "btn-nuevo-cliente",
     facturas: "btn-nueva-factura",
@@ -2707,6 +2707,8 @@
       : state.clientes.filter((c) => {
           return (
             (c.nombre || "").toLowerCase().includes(q) ||
+            (c.apellido || "").toLowerCase().includes(q) ||
+            nombreCompletoCliente(c).toLowerCase().includes(q) ||
             (c.telefono || "").toLowerCase().includes(q) ||
             (c.etiquetas || "").toLowerCase().includes(q) ||
             (telefonosByCliente.get(c.id) || []).some((tel) => (tel.telefono || "").toLowerCase().includes(q)) ||
@@ -3380,6 +3382,10 @@
     const factura = state.facturas.find((f) => f.id === id);
     if (!factura) return;
     const items = await fetchFacturaItems(id);
+    // Solo lectura: los abonos ya guardados, para imprimir lo abonado y el saldo.
+    const abonos = await fetchAbonosFactura(id);
+    const abonadoTotal = abonos.reduce((sum, a) => sum + Number(a.monto), 0);
+    const saldoPendiente = Math.max((Number(factura.total) || 0) - abonadoTotal, 0);
     const cliente = factura.clientes || {};
     const clienteNombre = [cliente.nombre, cliente.apellido].filter(Boolean).join(" ") || "—";
     let vehiculo = factura.vehiculo_id ? state.vehiculos.find((v) => v.id === factura.vehiculo_id) || null : null;
@@ -3444,7 +3450,7 @@
         "</th>" +
         (columnaExtra ? "<th class='num'>" + columnaExtra.label + "</th>" : "") +
         "<th class='num'>" +
-        t("col_costo") +
+        t("col_precio") +
         "</th><th class='num'>" +
         t("col_impuesto_simple") +
         "</th><th class='num'>" +
@@ -3473,6 +3479,22 @@
 
     const notasHtml = factura.notas
       ? "<div class='notas'><strong>" + t("notas_label") + "</strong><p>" + escapeHtml(factura.notas).replace(/\n/g, "<br>") + "</p></div>"
+      : "";
+
+    const abonosHtml = abonos.length
+      ? "<div class='abonos-box'><h2 class='seccion-titulo'>" +
+        t("abonos_label") +
+        "</h2><table><thead><tr><th>" +
+        t("col_fecha") +
+        "</th><th>" +
+        t("metodo_pago_label") +
+        "</th><th class='num'>" +
+        t("monto_label") +
+        "</th></tr></thead><tbody>" +
+        abonos
+          .map((a) => "<tr><td>" + escapeHtml(formatDate(a.fecha)) + "</td><td>" + escapeHtml(metodoPagoLabel(a.metodo_pago)) + "</td><td class='num'>" + money(a.monto) + "</td></tr>")
+          .join("") +
+        "</tbody></table></div>"
       : "";
 
     const pieHtml = cfg.mensaje_pie ? "<p class='pie'>" + escapeHtml(cfg.mensaje_pie) + "</p>" : "";
@@ -3555,9 +3577,14 @@
       ".notas-resumen{display:flex;gap:1.5rem;margin-top:1.5rem;align-items:flex-start;}" +
       ".notas{flex:1;padding:.9rem 1rem;background:#fafbfc;border:1px solid #ccc;border-radius:6px;font-size:.85rem;}" +
       ".notas strong{display:block;margin-bottom:.3rem;color:#68707e;font-size:.75rem;text-transform:uppercase;letter-spacing:.04em;}" +
-      ".resumen-box{width:14rem;flex:none;border:1px solid #ccc;font-size:.9rem;}" +
+      ".resumen-box{width:17rem;flex:none;border:1px solid #ccc;font-size:.9rem;}" +
+      ".resumen-box span{white-space:nowrap;}" +
       ".resumen-box div{display:flex;justify-content:space-between;padding:.45rem .7rem;background:#eef0f1;border-bottom:1px solid #ccc;}" +
-      ".resumen-box div:last-child{border-bottom:none;font-weight:800;font-size:1.15rem;color:#fff;background:#0b0e14;padding-top:.6rem;padding-bottom:.6rem;}" +
+      ".resumen-box div:last-child{border-bottom:none;}" +
+      ".resumen-box div.fila-total-pagar{font-weight:800;font-size:1.15rem;color:#fff;background:#0b0e14;padding-top:.6rem;padding-bottom:.6rem;}" +
+      ".resumen-box div.fila-saldo{font-weight:800;font-size:1.05rem;background:#fff;border-top:2px solid #0b0e14;}" +
+      ".notas-col{flex:1;display:flex;flex-direction:column;gap:.7rem;min-width:0;}" +
+      ".abonos-box .seccion-titulo{margin-top:0;}" +
       ".pie{margin-top:2rem;text-align:center;font-style:italic;color:#68707e;font-size:.9rem;}" +
       ".extra{margin-top:.75rem;text-align:center;color:#68707e;font-size:.8rem;white-space:pre-line;}" +
       ".garantia{margin-top:1rem;text-align:center;color:#68707e;font-size:.72rem;line-height:1.5;}" +
@@ -3567,25 +3594,63 @@
       ".qr p{margin:.25rem 0 0;font-size:.62rem;color:#68707e;}" +
       // A fixed QR sits on top of whatever reaches the bottom of the sheet (and repeats on every
       // page), so in print it flows after the content instead.
-      "@media print{body{padding:0;font-size:12px;zoom:.86;}@page{margin:.4in;}tr{page-break-inside:avoid;}.watermark{color:rgba(0,0,0,0.035);}" +
-      ".seccion-titulo{margin-top:.8rem;break-after:avoid;}th,td{padding-top:.25rem;padding-bottom:.25rem;}" +
-      ".footer-space{display:none;}.qr{position:static;float:right;margin-top:.75rem;}.qr img{width:72px;height:72px;}}" +
+      // Papel carta de EE. UU. (8.5 × 11 in). En facturas largas: el encabezado de cada tabla se
+      // repite en cada página y el bloque de totales/abonos nunca se parte entre dos hojas.
+      // Estilo de la pagina 16 del PDF: raya de color arriba, titulo grande a la derecha,
+      // recuadro gris para cliente/vehiculo, tablas limpias y saldo pendiente en recuadro gris.
+      "body{padding-top:0;}" +
+      ".header{border-bottom:none;border-top:5px solid " + colorAcento + ";padding-top:1.1rem;align-items:flex-start;}" +
+      ".header-brand{align-items:flex-start;gap:1rem;}" +
+      ".header h1{font-size:1.5rem;margin:0 0 .3rem;}" +
+      ".header .contacto{text-align:left;}" +
+      ".titulo{text-align:right;margin:0;flex:none;}" +
+      ".titulo .doc-titulo{font-size:2.3rem;font-weight:800;letter-spacing:.02em;text-transform:uppercase;color:#1f2430;line-height:1;}" +
+      ".titulo .num-factura{font-size:.95rem;font-weight:700;color:#4a5260;margin-top:.45rem;}" +
+      ".titulo .fecha-factura{font-size:.85rem;color:#68707e;margin-top:.15rem;}" +
+      ".titulo .estado{font-size:1rem;margin-top:.35rem;}" +
+      ".sello-garantia{margin:.2rem 0 0 auto;transform:none;}" +
+      ".meta{background:#f2f4f5;border:none;border-radius:10px;padding:1rem 1.2rem;margin:1rem 0 1.2rem;gap:1.5rem;}" +
+      ".meta-col-right{border-left:none;padding-left:0;}" +
+      ".meta-titulo{display:block;font-size:.72rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:#68707e;}" +
+      ".meta-principal{display:block;font-size:1.1rem;margin:.15rem 0 .25rem;color:#1f2430;}" +
+      ".seccion-titulo{color:#1f2430;font-size:1rem;text-transform:none;letter-spacing:0;}" +
+      "table{border:none;}" +
+      "th,td{border:none;border-bottom:1px solid #dfe3e6;}" +
+      "th{background:#f2f4f5;color:#4a5260;}" +
+      "tr.fila-total td{background:none;border-bottom:2px solid #c9ced3;}" +
+      ".abonos-box table th{background:#f2f4f5;}" +
+      ".resumen-box{border:none;}" +
+      ".resumen-box div{background:none;border-bottom:none;padding:.3rem .2rem;gap:1rem;}" +
+      ".resumen-box div.fila-saldo span:first-child{font-size:.85em;}" +
+      ".resumen-box div.fila-total-pagar{color:#1f2430;background:none;font-size:1.05rem;border-top:1px solid #c9ced3;margin-top:.3rem;padding-top:.55rem;}" +
+      ".resumen-box div.fila-saldo{background:#eceff1;border-top:none;border-radius:10px;font-size:1.1rem;padding:.7rem .9rem;margin-top:.4rem;}" +
+      "@media print{@page{size:letter portrait;margin:.5in;}body{padding:0;font-size:11.5px;max-width:none;}tr{page-break-inside:avoid;break-inside:avoid;}.watermark{color:rgba(0,0,0,0.035);}" +
+      "thead{display:table-header-group;}.header,.meta{break-inside:avoid;}" +
+      ".notas-resumen,.resumen-box,.abonos-box{break-inside:avoid;page-break-inside:avoid;}" +
+      ".seccion-titulo{margin-top:.8rem;break-after:avoid;page-break-after:avoid;}th,td{padding-top:.25rem;padding-bottom:.25rem;}" +
+      ".header{padding-bottom:.6rem;margin-bottom:.6rem;}.header-brand img{height:3.6rem;width:3.6rem;}.titulo{margin:.6rem 0 .1rem;}.titulo .estado{font-size:1.15rem;margin-top:.1rem;}" +
+      ".sello-garantia{margin-top:.3rem;padding:.2rem .7rem;}.meta{margin:.7rem 0;padding-bottom:.6rem;line-height:1.5;}.meta div{line-height:1.5;}" +
+      ".notas-resumen{margin-top:.9rem;}.garantia{margin-top:.5rem;}.pie{margin-top:.8rem;}" +
+      ".footer-space{display:none;}.qr{position:static;float:none;align-self:flex-start;margin-top:0;}.qr img{width:72px;height:72px;}}" +
       "</style></head><body>" +
       "<div class='watermark'>" +
       escapeHtml(nombreNegocio) +
       "</div>" +
+      // Encabezado como la pagina 16 del PDF: negocio a la izquierda; titulo, numero, fecha y estado a la derecha.
       "<div class='header'><div class='header-brand'><img src='" +
       logoSrc +
-      "' alt='' /><h1>" +
+      "' alt='' /><div><h1>" +
       escapeHtml(nombreNegocio) +
-      "</h1></div><div class='contacto'>" +
+      "</h1><div class='contacto'>" +
       [cfg.direccion, cfg.telefono, cfg.email].filter(Boolean).map(escapeHtml).join("<br>") +
       (cfg.numero_fiscal && mostrarNumeroFiscal ? "<br>" + t("numero_fiscal_label") + ": " + escapeHtml(cfg.numero_fiscal) : "") +
-      "</div></div>" +
-      "<div class='titulo'><div class='num-factura'>" +
+      "</div></div></div>" +
+      "<div class='titulo'><div class='doc-titulo'>" +
       escapeHtml(facturaTitulo) +
-      (mostrarNumeroFactura ? " #" + String(factura.numero).padStart(4, "0") : "") +
-      "</div><span class='estado' style='color:" +
+      "</div>" +
+      (mostrarNumeroFactura ? "<div class='num-factura'>#" + String(factura.numero).padStart(4, "0") + "</div>" : "") +
+      "<div class='fecha-factura'>" + escapeHtml(formatDate(factura.fecha)) + "</div>" +
+      "<span class='estado' style='color:" +
       estadoInfo.color +
       "'>" +
       estadoInfo.label +
@@ -3593,25 +3658,28 @@
       (factura.estado === "pagada" && factura.metodo_pago
         ? "<span class='metodo-pago'>" + t("pagado_con", { metodo: escapeHtml(metodoPagoLabel(factura.metodo_pago)) }) + "</span>"
         : "") +
-      "</div>" +
+      "</div></div>" +
       selloGarantiaHtml +
-      "<div class='meta'><div><span class='label'>" + t("col_fecha") + ":</span> " +
-      escapeHtml(formatDate(factura.fecha)) +
-      "<br><span class='label'>" + t("col_cliente") + ":</span> " +
-      escapeHtml(clienteNombre) +
-      (cliente.direccion ? "<br><span class='label'>" + t("config_direccion") + ":</span> " + escapeHtml(cliente.direccion) : "") +
-      "</div><div class='meta-col-right'>" +
-      "<span class='label'>" + t("id_cliente_label") + ":</span> " + escapeHtml(String(cliente.numero || "—")) + "<br>" +
-      "<span class='label'>VIN:</span> " + escapeHtml((vehiculo && vehiculo.vin) || "—") + "<br>" +
-      "<span class='label'>" + t("col_vehiculo") + ":</span> " + escapeHtml(vehiculoLabelStr || "—") + "<br>" +
-      "<span class='label'>" + t("col_placa") + ":</span> " + escapeHtml((vehiculo && vehiculo.placa) || "—") + "<br>" +
-      "<span class='label'>" + t("kilometraje_label") + ":</span> " + escapeHtml((vehiculo && vehiculo.kilometraje) || "—") +
+      // Cliente y vehiculo en un recuadro gris, cada uno con su titulo.
+      "<div class='meta'><div><span class='meta-titulo'>" + t("col_cliente") + "</span>" +
+      "<strong class='meta-principal'>" + escapeHtml(clienteNombre) + "</strong>" +
+      (cliente.direccion ? "<span class='label'>" + t("config_direccion") + ":</span> " + escapeHtml(cliente.direccion) + "<br>" : "") +
+      "<span class='label'>" + t("id_cliente_label") + ":</span> " + escapeHtml(String(cliente.numero || "—")) +
       (mecanico ? "<br><span class='label'>" + t("mecanico_label") + ":</span> " + escapeHtml(mecanico.nombre) : "") +
+      "</div><div class='meta-col-right'><span class='meta-titulo'>" + t("col_vehiculo") + "</span>" +
+      "<strong class='meta-principal'>" + escapeHtml(vehiculoLabelStr || "—") + "</strong>" +
+      "<span class='label'>" + t("col_placa") + ":</span> " + escapeHtml((vehiculo && vehiculo.placa) || "—") + "<br>" +
+      "<span class='label'>VIN:</span> " + escapeHtml((vehiculo && vehiculo.vin) || "—") + "<br>" +
+      "<span class='label'>" + t("kilometraje_label") + ":</span> " + escapeHtml((vehiculo && vehiculo.kilometraje) || "—") +
       "</div></div>" +
       laborHtml +
       partsHtml +
       "<div class='notas-resumen'>" +
-      (notasHtml || "<div class='notas'></div>") +
+      "<div class='notas-col'>" +
+      (notasHtml || (abonosHtml ? "" : "<div class='notas'></div>")) +
+      abonosHtml +
+      qrBlockHtml +
+      "</div>" +
       "<div class='resumen-box'><div><span>" + t("monto_a_pagar_label") + "</span><span>" +
       money(factura.subtotal) +
       "</span></div><div><span>" + t("col_impuesto_simple") + "</span><span>" +
@@ -3620,15 +3688,19 @@
       (factura.descuento
         ? "<div><span>" + t("descuento_label") + "</span><span>-" + money(factura.descuento) + "</span></div>"
         : "") +
-      "<div><span>" + t("total_a_pagar_label") + "</span><span>" +
+      "<div class='fila-total-pagar'><span>" + t("total_a_pagar_label") + "</span><span>" +
       money(factura.total) +
-      "</span></div></div>" +
+      "</span></div>" +
+      (abonos.length
+        ? "<div><span>" + t("factura_abonado_label") + "</span><span>-" + money(abonadoTotal) + "</span></div>" +
+          "<div class='fila-saldo'><span>" + t("saldo_pendiente_label") + "</span><span>" + money(saldoPendiente) + "</span></div>"
+        : "") +
+      "</div>" +
       "</div>" +
       extraHtml +
       garantiaHtml +
       pieHtml +
       "<div class='footer-space'></div>" +
-      qrBlockHtml +
       "</body></html>";
 
     if (preview) { previewInNewTab(html); } else { openPrintWindow(html); }
@@ -4389,6 +4461,21 @@
     document.getElementById("factura-descuento-monto").textContent = money(descuento);
     document.getElementById("factura-total").textContent = money(total);
     document.getElementById("factura-total-arriba").textContent = money(total);
+    facturaTotalEnPantalla = total;
+    actualizarResumenCobroFactura();
+  }
+
+  // Panel derecho de la factura: Abonado = suma de los abonos ya guardados;
+  // Saldo = total que se ve en pantalla menos lo abonado.
+  let facturaAbonadoActual = 0;
+  let facturaTotalEnPantalla = 0;
+
+  function actualizarResumenCobroFactura() {
+    const saldo = Math.max(facturaTotalEnPantalla - facturaAbonadoActual, 0);
+    document.getElementById("factura-resumen-abonado").textContent = money(facturaAbonadoActual);
+    const saldoEl = document.getElementById("factura-resumen-saldo");
+    saldoEl.textContent = money(saldo);
+    saldoEl.classList.toggle("is-cero", saldo <= 0.004);
   }
 
   function actualizarNotaGarantia() {
@@ -4475,6 +4562,7 @@
       addItemRow(null);
     }
 
+    facturaAbonadoActual = 0;
     recalcTotals();
 
     const abonosWrap = document.getElementById("factura-abonos-wrap");
@@ -4516,6 +4604,8 @@
     const total = factura ? Number(factura.total) : 0;
     const abonado = abonos.reduce((sum, a) => sum + Number(a.monto), 0);
     const saldo = total - abonado;
+    facturaAbonadoActual = abonado;
+    actualizarResumenCobroFactura();
 
     lista.innerHTML = abonos.length
       ? abonos
@@ -4678,6 +4768,10 @@
     const ordenId = document.getElementById("factura-orden-id").value || null;
 
     let vehiculoFacturaId = document.getElementById("factura-vehiculo").value || null;
+    if (vehiculoFacturaId && vehiculoFacturaId !== "__nuevo__") {
+      const carroElegido = state.vehiculos.find((v) => v.id === vehiculoFacturaId);
+      if (!carroElegido || carroElegido.cliente_id !== clienteId) vehiculoFacturaId = null;
+    }
     if (vehiculoFacturaId === "__nuevo__") {
       const marcaNueva = document.getElementById("factura-nuevo-vehiculo-marca").value.trim();
       if (!marcaNueva) {
@@ -5214,36 +5308,45 @@
     grupos.forEach((grupo) => {
       if (!grupo.items.length) return;
       const section = document.createElement("div");
+      // Lista en columnas (Fecha y hora · Cliente · Servicio · Estado). Solo cambia cómo se ve; los datos de la cita no cambian.
+      section.className = "reservas-grupo";
       section.innerHTML =
         '<p class="tarea-group-title">' +
         grupo.title +
         " (" +
         grupo.items.length +
         ")</p>" +
+        '<div class="reserva-cols reserva-cols-head" aria-hidden="true">' +
+        "<span>" + escapeHtml(t("col_fecha")) + " · " + escapeHtml(t("hora_label")) + "</span>" +
+        "<span>" + escapeHtml(t("col_cliente")) + "</span>" +
+        "<span>" + escapeHtml(t("servicio_label")) + "</span>" +
+        "<span>" + escapeHtml(t("col_estado")) + "</span>" +
+        "<span></span>" +
+        "</div>" +
         grupo.items
           .map((c) => {
             const clienteNombre = c.clientes ? [c.clientes.nombre, c.clientes.apellido].filter(Boolean).join(" ") : c.nombre_contacto || "";
             const horaTxt = c.hora ? c.hora.slice(0, 5) : c.hora_preferida || "";
             const esWeb = !c.cliente_id && c.nombre_contacto;
             const accionesCita = [{ key: "calendario", icon: "calendar", label: t("btn_agregar_calendario"), show: !["cancelada", "no_show"].includes(c.estado) }];
+            const estadoTxt = ESTADO_RESERVA_LABELS[c.estado] || "";
             return (
-              '<div class="tarea-row" data-cita-id="' +
+              '<div class="tarea-row reserva-cols" data-cita-id="' +
               c.id +
-              '" style="border-left:3px solid ' +
+              '" style="--reserva-color:' +
               nameColor(c.servicio || "") +
               ';">' +
-              '<div class="tarea-row-body">' +
-              '<div class="tarea-row-title">' +
-              escapeHtml(c.servicio || "Cita") +
-              (clienteNombre ? " — " + escapeHtml(clienteNombre) : "") +
+              '<div class="reserva-cuando">' +
+              '<strong class="reserva-hora">' + escapeHtml(horaTxt || "—") + "</strong>" +
+              '<span class="reserva-fecha">' + escapeHtml(formatDate(c.fecha)) + "</span>" +
+              "</div>" +
+              '<div class="reserva-cliente tarea-row-title">' +
+              escapeHtml(clienteNombre || "—") +
               (esWeb ? ' <span class="pill" style="background:var(--success-soft);color:var(--success);">' + t("reserva_pill_web") + "</span>" : "") +
               "</div>" +
-              '<div class="tarea-row-meta">' +
-              escapeHtml(formatDate(c.fecha)) +
-              (horaTxt ? " · " + escapeHtml(horaTxt) : "") +
-              " · " +
-              ESTADO_RESERVA_LABELS[c.estado] +
-              "</div>" +
+              '<div class="reserva-servicio">' + escapeHtml(c.servicio || "Cita") + "</div>" +
+              '<div class="reserva-estado-col">' +
+              (estadoTxt ? '<span class="reserva-estado is-' + escapeHtml(c.estado || "") + '">' + escapeHtml(estadoTxt) + "</span>" : "") +
               "</div>" +
               rowActionsHtml(c.id, accionesCita) +
               "</div>"
@@ -5311,6 +5414,9 @@
   function llenarFacturaVehiculoSelect(selectedVehiculoId) {
     const select = document.getElementById("factura-vehiculo");
     const clienteId = buscarClienteDelCampo("factura-cliente").id || null;
+    // Se recuerda para qué cliente se armó la lista; así, si el cliente cambia,
+    // la lista se rehace y nunca queda el carro del cliente anterior.
+    select.dataset.clienteId = clienteId || "";
     select.innerHTML = "";
     const auto = document.createElement("option");
     auto.value = "";
@@ -5321,7 +5427,8 @@
       .forEach((v) => {
         const opt = document.createElement("option");
         opt.value = v.id;
-        opt.textContent = vehiculoLabel(v) + (v.placa ? " — " + v.placa : "");
+        const anioMarcaModelo = [v.anio, v.marca, v.modelo].filter(Boolean).join(" ") || t("vehiculo_sin_marca_modelo");
+        opt.textContent = anioMarcaModelo + (v.placa ? " — " + v.placa : "");
         select.appendChild(opt);
       });
     const optNuevo = document.createElement("option");
@@ -5611,8 +5718,10 @@
         '<span class="pill ' + (bajo ? "pill-stock-bajo" : "pill-stock-ok") + '">' + p.stock + "</span>" +
         '<button type="button" class="pieza-stock-fila-btn" data-stock-mas="' + p.id + '" aria-label="' + escapeHtml(t("pieza_sumar_stock_label", { nombre: p.nombre })) + '">+</button>' +
         "</div></td>" +
-        "<td>" + money(p.costo) + "</td>" +
-        "<td>" + money(p.precio_venta) +
+        '<td class="num">' + money(p.costo) + "</td>" +
+        '<td class="num"><button type="button" class="pieza-precio-btn" data-editar-precio="' + p.id + '" aria-label="' +
+        escapeHtml(t("pieza_editar_precio_label", { nombre: p.nombre })) + '" title="' + escapeHtml(t("pieza_editar_precio_label", { nombre: p.nombre })) + '">' +
+        money(p.precio_venta) + '<svg class="icon" aria-hidden="true"><use href="#icon-edit"></use></svg></button>' +
         (p.precio_dealer != null ? '<div class="view-sub" style="font-size:.8rem;">' + escapeHtml(t("precio_dealer_corto", { precio: money(p.precio_dealer) })) + "</div>" : "") +
         "</td>" +
         '<td><button class="row-link" type="button" data-edit-pieza="' + p.id + '">Editar</button></td>';
@@ -5623,6 +5732,17 @@
       btn.addEventListener("click", () => {
         const pieza = state.piezas.find((p) => p.id === btn.dataset.editPieza);
         openPiezaModal(pieza);
+      });
+    });
+    // Atajo para editar el precio: abre el mismo formulario de "Editar" (así
+    // se guarda igual, con su historial de precios) y pone el cursor en el precio.
+    tbody.querySelectorAll("[data-editar-precio]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const pieza = state.piezas.find((p) => p.id === btn.dataset.editarPrecio);
+        openPiezaModal(pieza);
+        const campoPrecio = document.getElementById("pieza-precio");
+        campoPrecio.focus();
+        campoPrecio.select();
       });
     });
     tbody.querySelectorAll("[data-stock-menos]").forEach((btn) => {
@@ -5636,7 +5756,7 @@
   }
 
   const piezasSortState = { field: null, dir: 1 };
-  const PIEZAS_SORT_LABELS = { nombre: t("col_nombre"), sku: "SKU", stock: t("col_stock"), costo: t("col_costo"), precio_venta: t("col_precio") };
+  const PIEZAS_SORT_LABELS = { nombre: t("col_nombre"), sku: "SKU", stock: t("col_stock"), costo: t("col_costo_unitario"), precio_venta: t("col_precio_de_venta") };
 
   function piezaSortValue(p, field) {
     if (field === "stock" || field === "costo" || field === "precio_venta") return Number(p[field]) || 0;
@@ -6753,6 +6873,7 @@
       addItemRow(null);
     }
 
+    facturaAbonadoActual = 0;
     recalcTotals();
     showView("factura-detalle");
   }
@@ -8895,6 +9016,27 @@
     });
   }
 
+  // Barra de mostrador del Inicio: no tiene lógica propia, solo lleva a la
+  // búsqueda de Clientes y a los botones "+ Nuevo..." que ya existen en cada vista.
+  function initInicioMostrador() {
+    document.getElementById("inicio-buscar-form").addEventListener("submit", (e) => {
+      e.preventDefault();
+      const campoInicio = document.getElementById("inicio-buscar-cliente");
+      const campoClientes = document.getElementById("clientes-search");
+      goToView("clientes");
+      campoClientes.value = campoInicio.value.trim();
+      campoClientes.dispatchEvent(new Event("input"));
+      campoClientes.focus();
+      campoInicio.value = "";
+    });
+    document.querySelectorAll("[data-inicio-vista]").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        goToView(btn.dataset.inicioVista);
+        document.getElementById(btn.dataset.inicioBoton).click();
+      });
+    });
+  }
+
   function updateQuickAccessBadges() {
     const counts = {
       ordenes: state.ordenes.filter((o) => o.etapa !== "facturado" && o.etapa !== "cancelado").length,
@@ -9485,6 +9627,10 @@
     document.getElementById("form-reserva").addEventListener("submit", conSpinnerAlGuardar(saveReserva));
     document.getElementById("btn-eliminar-reserva").addEventListener("click", deleteReserva);
     document.getElementById("factura-cliente").addEventListener("change", () => llenarFacturaVehiculoSelect(null));
+    document.getElementById("factura-cliente").addEventListener("input", () => {
+      const clienteAhora = buscarClienteDelCampo("factura-cliente").id || "";
+      if (clienteAhora !== document.getElementById("factura-vehiculo").dataset.clienteId) llenarFacturaVehiculoSelect(null);
+    });
     document.getElementById("factura-vehiculo").addEventListener("change", (e) => toggleFacturaVehiculoNuevo(e.target.value === "__nuevo__"));
     document.getElementById("reserva-cliente").addEventListener("change", (e) => {
       populateReservaVehiculoSelect(buscarClienteDelCampo("reserva-cliente").id || null, null);
@@ -9837,6 +9983,7 @@
     initEvents();
     initKeyboardShortcuts();
     renderQuickAccess();
+    initInicioMostrador();
 
     const clienteParam = new URLSearchParams(location.search).get("cliente");
     if (clienteParam && (await bootSoloCliente(clienteParam))) {

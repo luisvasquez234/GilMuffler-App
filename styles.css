@@ -1566,3 +1566,339 @@ tr.is-vencida td:first-child{box-shadow:inset 3px 0 0 var(--danger);}
 .letras-bar button:hover:not(:disabled){border-color:var(--accent);}
 .letras-bar button.is-active{background:var(--accent);border-color:var(--accent);color:#fff;}
 .letras-bar button:disabled{opacity:.35;cursor:default;}
+
+/* ---------- Inicio: rediseño para mostrador (bloque 1) ----------
+   Todo va con prefijo #view-dashboard para no cambiar ninguna otra pantalla.
+   Solo usa los colores que ya existen (--accent, --series-N, etc.). */
+.main:has(> #view-dashboard:not([hidden])){max-width:90rem;}
+
+#view-dashboard .view-header{margin-bottom:1.1rem;}
+
+.inicio-mostrador{display:flex;flex-wrap:wrap;gap:.75rem;align-items:stretch;margin-bottom:1.25rem;}
+.inicio-buscar{
+  flex:1 1 22rem;display:flex;align-items:center;gap:.6rem;
+  background:var(--surface);border:1.5px solid var(--border);border-radius:10px;
+  padding:0 .9rem;min-height:3.1rem;box-shadow:var(--shadow-sm);
+  transition:border-color .12s ease, box-shadow .12s ease;
+}
+.inicio-buscar:focus-within{border-color:var(--accent);box-shadow:0 0 0 3px color-mix(in srgb, var(--accent) 22%, transparent);}
+.inicio-buscar .icon{width:1.15rem;height:1.15rem;color:var(--text-dim);}
+.inicio-buscar input{flex:1;min-width:0;border:none;outline:none;background:none;color:var(--text);font-size:1rem;font-family:inherit;}
+.inicio-kbd{font-family:ui-monospace,monospace;font-size:.72rem;color:var(--text-faint);border:1px solid var(--border);border-radius:4px;padding:.1rem .4rem;}
+.inicio-acciones{display:flex;flex-wrap:wrap;gap:.6rem;}
+.inicio-accion{
+  display:inline-flex;align-items:center;gap:.5rem;min-height:3.1rem;padding:0 1.1rem;
+  background:var(--item-color, var(--accent));color:#fff;border:none;border-radius:10px;
+  font-family:inherit;font-size:.92rem;font-weight:600;cursor:pointer;white-space:nowrap;
+  box-shadow:0 2px 8px color-mix(in srgb, var(--item-color, var(--accent)) 35%, transparent);
+  transition:filter .12s ease, transform .1s ease;
+}
+.inicio-accion:hover{filter:brightness(1.08);}
+.inicio-accion:active{transform:scale(.97);}
+.inicio-accion:focus-visible{outline:2px solid var(--text);outline-offset:2px;}
+.inicio-accion .icon{width:1.1rem;height:1.1rem;}
+
+#view-dashboard .hoy-resumen{
+  display:grid;grid-template-columns:repeat(3,1fr);gap:.75rem;padding:0;background:none;margin-bottom:1.1rem;
+}
+#view-dashboard .hoy-item{
+  display:grid;grid-template-columns:auto 1fr;grid-template-rows:auto auto;column-gap:.75rem;align-items:center;
+  background:var(--surface-alt);border:1px solid var(--border);border-radius:10px;padding:.85rem 1.1rem;
+}
+#view-dashboard .hoy-item .icon{grid-row:1 / span 2;width:2.2rem;height:2.2rem;padding:.5rem;border-radius:8px;background:var(--accent-soft);color:var(--accent);}
+#view-dashboard .hoy-item span{font-size:.8rem;}
+#view-dashboard .hoy-item strong{font-size:1.45rem;line-height:1.15;}
+#view-dashboard .hoy-item .kpi-sub{grid-column:2;}
+
+#view-dashboard .kpi-grid{grid-template-columns:repeat(auto-fit,minmax(10.5rem,1fr));gap:.75rem;margin-bottom:1.1rem;}
+#view-dashboard .kpi-card{padding:.9rem 1.1rem;gap:.2rem;}
+#view-dashboard .kpi-icon{width:1.25rem;height:1.25rem;margin-bottom:.15rem;}
+#view-dashboard .kpi-value{font-size:1.4rem;}
+
+#view-dashboard .quick-access-grid{grid-template-columns:repeat(auto-fill,minmax(10.5rem,1fr));gap:.5rem;margin-bottom:1.25rem;}
+#view-dashboard .quick-tile{flex-direction:row;align-items:center;gap:.6rem;padding:.55rem .7rem;background:var(--surface);border-top-width:1px;border-left:3px solid var(--item-color, var(--accent));}
+#view-dashboard .quick-tile:hover{transform:none;background:color-mix(in srgb, var(--item-color, var(--accent)) 8%, var(--surface));}
+#view-dashboard .quick-tile-icon{width:1.9rem;height:1.9rem;border-radius:7px;box-shadow:none;}
+#view-dashboard .quick-tile-icon .icon{width:1rem;height:1rem;}
+#view-dashboard .quick-tile-label{font-size:.82rem;flex:1;}
+#view-dashboard .quick-tile-badge{position:static;}
+
+.inicio-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr);gap:1.1rem;align-items:start;margin-bottom:1.1rem;}
+.inicio-col-principal,.inicio-col-lateral{display:flex;flex-direction:column;gap:1.1rem;min-width:0;}
+.inicio-grid .chart-wrap,.inicio-grid .pago-panels{margin-bottom:0;}
+.inicio-col-lateral .kpi-grid{margin-bottom:0;}
+#view-dashboard > .table-wrap{margin-bottom:1.1rem;}
+
+@media (max-width: 70rem){
+  .inicio-grid{grid-template-columns:1fr;}
+  #view-dashboard .hoy-resumen{grid-template-columns:1fr;}
+}
+@media (max-width: 48rem){
+  .inicio-acciones{width:100%;}
+  .inicio-accion{flex:1 1 45%;justify-content:center;}
+  #view-dashboard .pago-panels{grid-template-columns:1fr;}
+}
+@media (prefers-reduced-motion: reduce){
+  .inicio-accion,.inicio-buscar{transition:none;}
+  .inicio-accion:active{transform:none;}
+}
+/* ---------- Nueva factura: opción A de mostrador (bloque 2) ----------
+   Izquierda: 1 Cliente y carro, 2 Trabajo y piezas, 3 Cobro.
+   Derecha (fija al hacer scroll): Total, Abonado, Saldo pendiente y Guardar. */
+.main:has(> #view-factura-detalle:not([hidden])){max-width:90rem;}
+
+.factura-mostrador{display:grid;grid-template-columns:minmax(0,1fr) 19rem;gap:1.25rem;align-items:start;}
+.factura-col-izq{display:flex;flex-direction:column;gap:.6rem;min-width:0;}
+#view-factura-detalle .factura-recibo-card{margin-bottom:0;padding:1.1rem 1.3rem 1.3rem;}
+#view-factura-detalle .factura-form-header{padding-bottom:.9rem;margin-bottom:.4rem;}
+#view-factura-detalle .factura-form-header img{width:3.75rem;height:3.75rem;}
+
+.factura-seccion{
+  background:var(--surface);border:1px solid var(--border);border-radius:10px;
+  padding:1rem 1.1rem 1.15rem;margin-top:.9rem;display:flex;flex-direction:column;gap:.75rem;
+}
+.factura-seccion-titulo{display:flex;align-items:center;gap:.55rem;font-size:1rem;margin:0 0 .1rem;}
+.factura-seccion-num{
+  width:1.6rem;height:1.6rem;border-radius:999px;flex:none;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:var(--accent);color:#fff;font-size:.8rem;font-weight:700;
+}
+.factura-seccion .field-row{flex-wrap:wrap;}
+.factura-seccion .field-row > .field{min-width:11rem;}
+.factura-seccion .btn-ghost{align-self:flex-start;}
+.factura-seccion .totals{margin-top:0;}
+.factura-tabla-scroll{overflow-x:auto;}
+.factura-check{display:flex;align-items:center;gap:.45rem;font-size:.88rem;font-weight:500;}
+.factura-check input{width:1.05rem;height:1.05rem;accent-color:var(--accent);}
+
+.factura-col-der{position:sticky;top:1rem;}
+.factura-resumen{
+  background:var(--surface);border:1px solid var(--border);border-top:4px solid var(--accent);
+  border-radius:12px;box-shadow:var(--shadow-md);padding:1.1rem 1.15rem;
+  display:flex;flex-direction:column;gap:.9rem;
+}
+.factura-resumen-total{display:flex;flex-direction:column;gap:.1rem;}
+.factura-resumen-total span{font-size:.75rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);}
+.factura-resumen-total strong{font-size:2.1rem;line-height:1.1;color:var(--accent);font-variant-numeric:tabular-nums;}
+#view-factura-detalle .factura-resumen .totals-numbers{align-items:stretch;font-size:.85rem;color:var(--text-dim);gap:.35rem;}
+#view-factura-detalle .factura-resumen .totals-numbers > div{width:auto;}
+#view-factura-detalle .factura-resumen .totals-numbers strong{color:var(--text);}
+/* El total ya se ve grande arriba; esta línea queda oculta para no repetirlo. */
+#view-factura-detalle .factura-resumen .total-final{display:none;}
+.factura-resumen-cobro{display:flex;flex-direction:column;gap:.45rem;border-top:1px solid var(--border);padding-top:.8rem;}
+.factura-resumen-cobro > div{display:flex;justify-content:space-between;align-items:baseline;gap:1rem;font-size:.9rem;color:var(--text-dim);}
+.factura-resumen-cobro strong{font-variant-numeric:tabular-nums;color:var(--text);}
+.factura-resumen-saldo{background:var(--danger-soft);border-radius:8px;padding:.55rem .7rem;}
+.factura-resumen-saldo span{color:var(--danger);font-weight:700;}
+.factura-resumen-saldo strong{color:var(--danger);font-size:1.25rem;}
+.factura-resumen-saldo:has(.is-cero){background:var(--success-soft);}
+.factura-resumen-saldo:has(.is-cero) span,.factura-resumen-saldo strong.is-cero{color:var(--success);}
+.factura-btn-guardar{width:100%;min-height:3.2rem;font-size:1.05rem;border-radius:10px;}
+.factura-resumen-acciones{display:flex;gap:.5rem;}
+.factura-resumen-acciones > button{flex:1;}
+
+@media (max-width: 64rem){
+  .factura-mostrador{grid-template-columns:1fr;}
+  .factura-col-der{position:static;}
+}
+
+/* Sin esto, .field-row{display:flex} le gana al atributo hidden y los campos
+   de "Nuevo vehículo" (factura y orden) y el de agregar teléfono del cliente se
+   veían siempre (fallo que ya existía). */
+#factura-vehiculo-nuevo[hidden],
+#orden-vehiculo-nuevo[hidden],
+#cliente-detalle-telefono-form[hidden]{display:none;}
+#view-factura-detalle .items-table td:first-child{width:38%;}
+#view-factura-detalle .items-table input[type="number"]{min-width:5rem;}
+/* ---------- Inventario (bloque 3): costo y precio en columnas separadas ---------- */
+#view-inventario .data-table th.num,#view-inventario .data-table td.num{text-align:right;font-variant-numeric:tabular-nums;white-space:nowrap;}
+.pieza-precio-btn{
+  display:inline-flex;align-items:center;gap:.35rem;
+  background:none;border:1px solid transparent;border-radius:6px;padding:.2rem .45rem;margin-right:-.45rem;
+  font:inherit;font-weight:600;color:var(--text);cursor:pointer;
+}
+.pieza-precio-btn .icon{width:.85rem;height:.85rem;color:var(--text-faint);}
+.pieza-precio-btn:hover{border-color:var(--accent);background:var(--accent-soft);}
+.pieza-precio-btn:hover .icon{color:var(--accent);}
+.pieza-precio-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px;}
+/* ---------- Resto del panel (bloque 5): estilo unificado ---------- */
+/* Mismo ancho de trabajo en todas las pantallas de computadora. */
+@media (min-width:64rem){ .main{max-width:90rem;min-width:0;} }
+.quick-tile-badge[hidden]{display:none;}
+/* Encabezados: titulo a la izquierda, botones juntos a la derecha (y bajan de linea si no caben). */
+.view-header{flex-wrap:wrap;align-items:center;row-gap:.75rem;}
+.view-header > div:first-child{flex:1 1 18rem;min-width:0;}
+.view-header > div:not(:first-child),
+.view-header > .toolbar{flex-wrap:wrap;justify-content:flex-end;}
+.view-header h1{letter-spacing:-.01em;}
+/* Espacio entre el icono y el texto de los botones. */
+.btn-primary > .icon + span,
+.btn-ghost > .icon + span{margin-left:.4rem;}
+/* Barras de filtros: misma altura y que bajen de linea en pantallas chicas. */
+.toolbar{flex-wrap:wrap;align-items:center;}
+.toolbar input[type="search"]{min-width:14rem;}
+/* La barra "N seleccionadas" de Facturas solo aparece cuando hay facturas marcadas. */
+.bulk-bar[hidden]{display:none;}
+/* ---------- Ronda 2: Inicio ----------
+   Una sola fila de cifras (sin la tarjeta repetida de Ordenes activas) y el grafico arriba,
+   visible sin bajar en una pantalla de computadora. El grafico y su calculo no cambian. */
+#view-dashboard .view-header{margin-bottom:.8rem;}
+#view-dashboard .view-header h1{font-size:1.35rem;}
+#view-dashboard .inicio-mostrador{margin-bottom:.9rem;}
+#view-dashboard .inicio-buscar,#view-dashboard .inicio-accion{min-height:2.75rem;}
+/* Acciones: verde de la marca. "+ Nueva factura" lleno; las demas en blanco con borde verde. */
+#view-dashboard .inicio-accion{background:var(--surface);color:var(--accent);border:1.5px solid var(--accent);box-shadow:none;}
+#view-dashboard .inicio-accion:hover{filter:none;background:var(--accent-soft);}
+#view-dashboard .inicio-accion[data-inicio-boton="btn-nueva-factura"]{background:var(--accent);color:#fff;}
+#view-dashboard .inicio-accion[data-inicio-boton="btn-nueva-factura"]:hover{background:var(--accent-hover);}
+#view-dashboard .banner-vencidas{margin-bottom:.9rem;}
+.inicio-cifras{display:grid;grid-template-columns:3fr 4fr;gap:.75rem;margin-bottom:1rem;align-items:stretch;}
+.inicio-cifras .hoy-resumen,.inicio-cifras .kpi-grid{margin-bottom:0 !important;}
+#view-dashboard .inicio-cifras .kpi-grid{grid-template-columns:repeat(4,minmax(0,1fr));}
+#kpi-card-ordenes-activas{display:none !important;}
+#view-dashboard .hoy-item{background:var(--surface);padding:.7rem .9rem;column-gap:.6rem;}
+#view-dashboard .hoy-item .icon{width:1.9rem;height:1.9rem;padding:.42rem;}
+#view-dashboard .hoy-item strong{font-size:1.25rem;}
+#view-dashboard .inicio-cifras .kpi-card{padding:.7rem .9rem;justify-content:center;min-width:0;}
+#view-dashboard .inicio-cifras .kpi-icon{display:none;}
+#view-dashboard .inicio-cifras .kpi-label{font-size:.68rem;line-height:1.25;}
+#view-dashboard .inicio-cifras .kpi-value{font-size:1.25rem;}
+#view-dashboard .inicio-cifras .kpi-sub{font-size:.72rem;line-height:1.25;}
+#view-dashboard .chart-wrap{padding:1.1rem 1.25rem .8rem;}
+#view-dashboard .chart-title{margin-bottom:.6rem;}
+#view-dashboard .quick-access-grid{margin-top:.1rem;}
+#view-dashboard .inicio-buscar{flex:1 1 15rem;}
+#view-dashboard .inicio-cifras .hoy-item{grid-template-columns:auto minmax(0,1fr);grid-template-rows:auto auto;row-gap:.25rem;column-gap:.4rem;align-content:center;}
+#view-dashboard .inicio-cifras .hoy-item .icon{grid-row:1;width:1rem;height:1rem;padding:0;background:none;border-radius:0;}
+#view-dashboard .inicio-cifras .hoy-item > span:not(.kpi-sub){grid-column:2;font-size:.68rem;font-weight:500;text-transform:uppercase;letter-spacing:.04em;color:var(--text-dim);line-height:1.25;}
+#view-dashboard .inicio-cifras .hoy-item strong,
+#view-dashboard .inicio-cifras .hoy-item .kpi-sub{grid-column:1 / -1;}
+@media (max-width: 80rem){
+  .inicio-cifras{grid-template-columns:1fr;}
+}
+/* ---------- Ronda 2: Nueva factura ----------
+   Sin el fondo verde grande: contenedor neutro, secciones en tarjetas blancas
+   y el verde solo en acciones y acentos (numeros de seccion, borde, total, Guardar). */
+#view-factura-detalle .factura-recibo-card{background:var(--bg);border:1px solid var(--border);}
+#view-factura-detalle .factura-form-header{border-bottom:1px solid var(--border);}
+#view-factura-detalle .factura-seccion{background:var(--surface);border:1px solid var(--border);box-shadow:var(--shadow-sm);}
+#view-factura-detalle .orden-nota{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent);}
+#view-factura-detalle #factura-vencida-nota{border-left-color:var(--danger);}
+/* ---------- Ronda 2: Reservas en columnas ----------
+   Cada grupo (Hoy, Esta semana, ...) es una tabla blanca: Fecha y hora | Cliente | Servicio | Estado | acciones. */
+.reservas-grupo{background:var(--surface);border:1px solid var(--border);border-radius:var(--radius);box-shadow:var(--shadow-sm);margin-bottom:1.1rem;overflow:hidden;}
+.reservas-grupo .tarea-group-title{margin:0;padding:.8rem 1.1rem;background:var(--surface-alt);border-bottom:1px solid var(--border);color:var(--text);}
+.reserva-cols{display:grid;grid-template-columns:9.5rem minmax(0,1.3fr) minmax(0,1.2fr) 8.5rem 3rem;align-items:center;gap:1rem;}
+.reserva-cols-head{padding:.55rem 1.1rem .55rem calc(1.1rem + 3px);font-size:.7rem;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--text-dim);border-bottom:1px solid var(--border);}
+.tarea-row.reserva-cols{margin:0;border:none;border-radius:0;border-bottom:1px solid var(--border);border-left:3px solid var(--reserva-color, var(--accent));padding:.7rem 1.1rem;cursor:pointer;transition:background-color .1s ease;}
+.tarea-row.reserva-cols:last-child{border-bottom:none;}
+.tarea-row.reserva-cols:hover{background:var(--surface-alt);}
+.tarea-row.reserva-cols:focus-visible{outline:2px solid var(--accent);outline-offset:-2px;}
+.reserva-cuando{display:flex;flex-direction:column;line-height:1.25;}
+.reserva-hora{font-size:1rem;font-variant-numeric:tabular-nums;}
+.reserva-fecha{font-size:.75rem;color:var(--text-dim);}
+.reserva-cliente{font-size:.92rem;}
+.reserva-servicio{font-size:.88rem;color:var(--text-dim);}
+.reserva-estado{display:inline-block;font-size:.75rem;font-weight:600;padding:.2rem .6rem;border-radius:999px;background:var(--surface-alt);color:var(--text-dim);}
+.reserva-estado.is-confirmada,.reserva-estado.is-completada{background:var(--success-soft);color:var(--success);}
+.reserva-estado.is-agendada{background:var(--accent-soft);color:var(--accent);}
+.reserva-estado.is-cancelada,.reserva-estado.is-no_show{background:var(--danger-soft);color:var(--danger);}
+.reserva-cols .row-actions{justify-self:end;}
+@media (max-width: 56rem){
+  .reserva-cols{grid-template-columns:7rem minmax(0,1fr) auto;}
+  .reserva-cols-head{display:none;}
+  .reserva-servicio{grid-column:2;grid-row:2;}
+  .reserva-estado-col{grid-column:3;grid-row:1;}
+}
+/* =====================================================================
+   Ronda 2: estilo comun segun el PDF "vistas por categoria".
+   Fondo neutro, tarjetas blancas y verde solo para acciones y acentos.
+   Solo apariencia: no cambia funciones, datos ni permisos.
+   ===================================================================== */
+:root{--accent-strong:color-mix(in srgb, var(--accent) 70%, #000);--marca-rojo:#c62828;}
+:root[data-theme="dark"]{--accent-strong:var(--accent);}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--accent-strong:var(--accent);} }
+:root:not([data-theme="dark"]){--bg:#edf1f3;}
+@media (prefers-color-scheme: dark){ :root:not([data-theme="light"]){--bg:#14171c;} }
+
+/* Sin el marco blanco grande: el contenido va directo sobre el fondo neutro. */
+.main{background:transparent;box-shadow:none;border-top:none;border-radius:0;padding-top:1.75rem;}
+
+/* Encabezado de cada pantalla: titulo grande, subtitulo gris, accion principal a la derecha. */
+.view > .view-header h1{font-size:2rem;line-height:1.15;}
+.view > .view-header .view-sub{font-size:.98rem;margin-top:.35rem;}
+
+/* Botones: principal verde oscuro de la marca; secundarios blancos con texto verde. */
+.btn-primary{background:var(--accent-strong);}
+.btn-primary:hover{background:color-mix(in srgb, var(--accent) 60%, #000);}
+.btn-ghost{color:var(--accent-strong);background:var(--surface);}
+.btn-ghost:hover{background:var(--accent-soft);}
+.btn-primary,.btn-ghost,.btn-danger{border-radius:8px;}
+
+/* Menu lateral: el elegido se marca con fondo gris azulado y una raya roja (como el PDF). */
+.nav-item.is-active{background:rgba(255,255,255,.12);box-shadow:inset 3px 0 0 var(--marca-rojo);color:#fff;font-weight:600;}
+.nav-item.is-active .icon{color:var(--item-color, #fff);}
+
+/* Tarjetas blancas con esquinas redondeadas. */
+.table-wrap,.kpi-card,.hoy-item,.pago-panel,.kanban-column,.tarea-row,.reservas-grupo{border-radius:14px;}
+.table-wrap{box-shadow:none;}
+.data-table th{background:var(--bg);color:var(--text-dim);}
+.data-table td{padding:.9rem 1.1rem;}
+
+/* "Buscar y filtrar" dentro de su propia tarjeta blanca. */
+.view > .toolbar{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:.9rem 1rem;margin-bottom:1rem;}
+.view > .toolbar:has(+ .letras-bar){border-bottom:none;border-radius:14px 14px 0 0;margin-bottom:0;padding-bottom:.5rem;}
+.view > .toolbar + .letras-bar{background:var(--surface);border:1px solid var(--border);border-top:none;border-radius:0 0 14px 14px;padding:.4rem 1rem .9rem;margin-bottom:1rem;}
+
+/* Ordenes: columnas grises claras con tarjetas blancas (pagina 5 del PDF). */
+.kanban-column{background:color-mix(in srgb, var(--bg) 60%, var(--surface));}
+
+/* Configuracion: lista de apartados a la izquierda y el formulario a la derecha (pagina 14). */
+#view-configuracion:not([hidden]){display:grid;grid-template-columns:14rem minmax(0,1fr);column-gap:1.25rem;align-items:start;}
+#view-configuracion > .view-header{grid-column:1 / -1;}
+#view-configuracion > .config-tabs{grid-column:1;grid-row:2;flex-direction:column;gap:.25rem;border:1px solid var(--border);border-radius:14px;background:var(--surface);padding:.6rem;margin:0;position:sticky;top:1rem;}
+#view-configuracion > .config-tabs .config-tab{text-align:left;border-bottom:none;border-radius:8px;padding:.7rem .85rem;}
+#view-configuracion > .config-tabs .config-tab.is-active{color:var(--accent-strong);background:var(--accent-soft);}
+#view-configuracion > .config-tab-panel{grid-column:2;grid-row:2;min-width:0;}
+@media (max-width: 60rem){
+  #view-configuracion:not([hidden]){display:block;}
+  #view-configuracion > .config-tabs{flex-direction:row;flex-wrap:wrap;position:static;margin-bottom:1rem;}
+}
+
+/* Nueva factura: el contenedor de las 3 secciones ya no es una caja; cada seccion es su tarjeta blanca. */
+#view-factura-detalle .factura-recibo-card{background:transparent;border:none;padding:0;}
+#view-factura-detalle .factura-form-header{background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:.75rem 1rem;margin-bottom:.6rem;}
+#view-factura-detalle .factura-seccion{border-radius:14px;box-shadow:none;}
+/* Fondo neutro sin el tinte verde de la marca. */
+.app{background:var(--bg);}
+/* Inicio: titulo grande como las demas pantallas. */
+#view-dashboard .view-header h1{font-size:2rem;}
+/* Reservas: "Agendada" en azul suave para distinguirla de "Confirmada" (verde), como en el PDF. */
+.reserva-estado.is-agendada{background:#e7eef9;color:#2c4f86;}
+:root[data-theme="dark"] .reserva-estado.is-agendada{background:#1d2a40;color:#9dbbea;}
+
+/* Nuevo cliente (pagina 2 del PDF): dos tarjetas blancas, sin barra verde ni bordes de colores. */
+#view-cliente-nuevo .cliente-nuevo-seccion-bar{background:transparent;color:var(--text-dim);justify-content:flex-start;margin:0;padding:.2rem 0;}
+#view-cliente-nuevo .cliente-nuevo-seccion-bar .icon{color:var(--text-dim);}
+#view-cliente-nuevo .ard-panel{border-left:1px solid var(--border);border-radius:14px;box-shadow:none;}
+#view-cliente-nuevo .ard-panel-header{background:var(--surface);color:var(--text);font-size:1.05rem;text-transform:none;letter-spacing:0;padding:1rem 1.25rem .4rem;border-bottom:none;}
+#view-cliente-nuevo .ard-panel-header .icon{color:var(--accent-strong);}
+#view-cliente-nuevo .modal-body{padding-left:0;padding-right:0;}
+#view-cliente-nuevo .cliente-nuevo-preview,#view-cliente-nuevo .cliente-nuevo-scan-toolbar{padding-left:0;padding-right:0;}
+/* Avisos: tarjeta neutra con raya de color (antes fondo verde, incluso en advertencias). */
+.orden-nota{background:var(--surface);border:1px solid var(--border);border-left:3px solid var(--accent-strong);}
+#registro-mismatch-warning{background:var(--danger-soft);border-left-color:var(--danger);}
+/* Tarjetas de cifras: blancas y limpias como el PDF (sin la raya de color a la izquierda). */
+.kpi-card{border-left:1px solid var(--border);box-shadow:none;}
+
+/* Registro diario (pagina 6): los botones del dia van en su propia tarjeta debajo del titulo. */
+#view-registro-diario > .view-header > .toolbar{flex:1 1 100%;justify-content:flex-start;background:var(--surface);border:1px solid var(--border);border-radius:14px;padding:.75rem .9rem;gap:.5rem;}
+#view-registro-diario > .view-header > .toolbar .btn-ghost{padding:.45rem .8rem;font-size:.85rem;}
+#view-registro-diario > .view-header > .toolbar input[type="date"]{padding:.45rem .6rem;border:1px solid var(--border);border-radius:8px;font:inherit;font-size:.85rem;background:var(--surface);color:var(--text);}
+#view-cliente-nuevo .ard-panel-header{justify-content:flex-start;}
+#view-dashboard .inicio-accion{color:var(--accent-strong);border-color:var(--accent-strong);}
+#view-dashboard .inicio-accion[data-inicio-boton="btn-nueva-factura"]{background:var(--accent-strong);color:#fff;}
+#view-dashboard .inicio-accion[data-inicio-boton="btn-nueva-factura"]:hover{background:color-mix(in srgb, var(--accent) 60%, #000);}
+/* Avisos y botones marcados como ocultos que igual se veian (mismo arreglo que en factura/orden/cliente). */
+#cliente-borrador-aviso[hidden],#cliente-telefono-aviso[hidden],#cliente-vehiculo-anio-aviso[hidden],
+#cliente-campos-faltantes[hidden],#pieza-foto-preview[hidden],#btn-ver-carfax[hidden]{display:none !important;}
